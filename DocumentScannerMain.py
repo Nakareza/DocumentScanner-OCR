@@ -26,7 +26,7 @@ WEBCAM_INDEX = 0
 IP_CAM_URL = "http://192.168.1.4:8080/video"
 
 # IMAGE MODE
-pathImage = "2.jpg"
+pathImage = "3.jpg"
 
 heightImg = 1080
 widthImg  = 720
@@ -79,7 +79,7 @@ def extractTextOCR(image, pageNum):
     text = pytesseract.image_to_string(
         image,
         lang='ind+eng',
-        config='--oem 3 --psm 6'
+        config='--oem 3 --psm 4' # <-- DIUBAH MENJADI PSM 4
     )
 
     txtPath = f"OCR_Text/halaman_{pageNum}.txt"
@@ -330,7 +330,6 @@ while True:
     # CONTOURS
     # ========================================================
     imgContours = img.copy()
-
     imgBigContour = img.copy()
 
     contours, _ = cv2.findContours(
@@ -356,7 +355,14 @@ while True:
     imgWarpGray     = imgBlank.copy()
     imgAdaptiveThre = imgBlank.copy()
 
-    if biggest.size != 0:
+    # ========================================================
+    # LOGIKA PERBAIKAN WARP
+    # ========================================================
+    luas_gambar = widthImg * heightImg
+    area_kontur = cv2.contourArea(biggest) if biggest.size != 0 else 0
+
+    # Syarat Warp: Kontur harus ada DAN ukurannya minimal 30% dari total gambar
+    if biggest.size != 0 and area_kontur > (luas_gambar * 0.3):
 
         biggest = utlis.reorder(biggest)
 
@@ -423,14 +429,28 @@ while True:
         )
 
     else:
+        # Jika kontur kecil / gambar sudah rata
+        imgWarpColored = img.copy()
+        imgWarpGray = cv2.cvtColor(imgWarpColored, cv2.COLOR_BGR2GRAY)
+        
+        imgAdaptiveThre = cv2.adaptiveThreshold(
+            imgWarpGray,
+            255,
+            1,
+            1,
+            7,
+            2
+        )
+        imgAdaptiveThre = cv2.bitwise_not(imgAdaptiveThre)
+        imgAdaptiveThre = cv2.medianBlur(imgAdaptiveThre, 3)
 
         cv2.putText(
             imgBigContour,
-            "Arahkan dokumen ke kamera",
+            "FULL IMAGE (NO WARP)",
             (40, heightImg // 2),
             cv2.FONT_HERSHEY_SIMPLEX,
             1,
-            (0, 0, 255),
+            (255, 0, 0),
             3,
             cv2.LINE_AA
         )
@@ -475,52 +495,45 @@ while True:
     # SAVE PAGE + OCR
     # ========================================================
     if key == ord('s'):
+        
+        # Validasi biggest.size dihilangkan agar mode "FULL IMAGE" tetap bisa disave
+        processedPage = processScanPage(
+            imgWarpColored,
+            widthImg,
+            heightImg
+        )
 
-        if biggest.size != 0:
+        pdfPages.append(processedPage)
 
-            processedPage = processScanPage(
-                imgWarpColored,
-                widthImg,
-                heightImg
-            )
+        pageNum = len(pdfPages)
 
-            pdfPages.append(processedPage)
+        jpgPath = f"Scanned/halaman_{pageNum}.jpg"
 
-            pageNum = len(pdfPages)
+        cv2.imwrite(
+            jpgPath,
+            processedPage,
+            [cv2.IMWRITE_JPEG_QUALITY, 100]
+        )
 
-            jpgPath = f"Scanned/halaman_{pageNum}.jpg"
+        # =================================================
+        # OCR
+        # =================================================
+        ocrText, txtPath = extractTextOCR(
+            processedPage,
+            pageNum
+        )
 
-            cv2.imwrite(
-                jpgPath,
-                processedPage,
-                [cv2.IMWRITE_JPEG_QUALITY, 100]
-            )
+        print("\n========== HASIL OCR ==========")
+        print(ocrText[:3000])
+        print("================================\n")
 
-            # =================================================
-            # OCR
-            # =================================================
-            ocrText, txtPath = extractTextOCR(
-                processedPage,
-                pageNum
-            )
+        print(f"[OCR] Text saved: {txtPath}")
 
-            print("\n========== HASIL OCR ==========")
-            print(ocrText[:3000])
-            print("================================\n")
+        notifText = f"Halaman {pageNum} + OCR berhasil!"
 
-            print(f"[OCR] Text saved: {txtPath}")
+        notifTimer = 60
 
-            notifText = f"Halaman {pageNum} + OCR berhasil!"
-
-            notifTimer = 60
-
-            print(f"[OK] Scan saved: {jpgPath}")
-
-        else:
-
-            notifText = "Dokumen tidak terdeteksi!"
-
-            notifTimer = 60
+        print(f"[OK] Scan saved: {jpgPath}")
 
     # ========================================================
     # EXPORT PDF
