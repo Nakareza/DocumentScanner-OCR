@@ -9,14 +9,10 @@ import pytesseract
 from PIL import Image
 from datetime import datetime
 
-# ============================================================
-# TESSERACT OCR PATH
-# ============================================================
+# --- TESSERACT OCR PATH ---
 pytesseract.pytesseract.tesseract_cmd = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
 
-# ============================================================
-# KONFIGURASI MODE
-# ============================================================
+# --- KONFIGURASI MODE ---
 MODE = "image"    # webcam | ip_cam | image
 
 # Webcam
@@ -26,14 +22,12 @@ WEBCAM_INDEX = 0
 IP_CAM_URL = "http://192.168.1.4:8080/video"
 
 # IMAGE MODE
-pathImage = "3.jpg"
+pathImage = "surat.jpg"
 
 heightImg = 1080
 widthImg  = 720
 
-# ============================================================
-# VIDEO SOURCE
-# ============================================================
+# --- VIDEO SOURCE ---
 if MODE == "webcam":
     cap = cv2.VideoCapture(WEBCAM_INDEX)
     cap.set(10, 160)
@@ -51,29 +45,21 @@ elif MODE == "ip_cam":
 else:
     cap = None
 
-# ============================================================
-# FOLDER OUTPUT
-# ============================================================
+# --- FOLDER OUTPUT ---
 os.makedirs("Scanned", exist_ok=True)
 os.makedirs("OCR_Text", exist_ok=True)
 
-# ============================================================
-# INITIALIZE
-# ============================================================
+# --- INITIALIZE ---
 utlis.initializeTrackbars()
 
 cv2.namedWindow("Result", cv2.WINDOW_NORMAL)
 
-# ============================================================
-# PDF BUFFER
-# ============================================================
+# --- PDF BUFFER ---
 pdfPages   = []
 notifText  = ""
 notifTimer = 0
 
-# ============================================================
-# OCR FUNCTION
-# ============================================================
+# --- OCR FUNCTION ---
 def extractTextOCR(image, pageNum):
 
     text = pytesseract.image_to_string(
@@ -90,9 +76,7 @@ def extractTextOCR(image, pageNum):
     return text, txtPath
 
 
-# ============================================================
-# PROCESS PAGE
-# ============================================================
+# --- PROCESS PAGE ---
 def processScanPage(imgWarpColored, widthImg, heightImg):
 
     gray = cv2.cvtColor(imgWarpColored, cv2.COLOR_BGR2GRAY)
@@ -140,9 +124,7 @@ def processScanPage(imgWarpColored, widthImg, heightImg):
     return result
 
 
-# ============================================================
-# EXPORT PDF
-# ============================================================
+# --- EXPORT PDF ---
 def exportPDF(pages, outputDir="Scanned"):
 
     timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
@@ -171,9 +153,7 @@ def exportPDF(pages, outputDir="Scanned"):
     return pdfPath
 
 
-# ============================================================
-# STATUS BAR
-# ============================================================
+# --- STATUS BAR ---
 def drawStatusBar(stackedImage, pdfPages, notifText, notifTimer):
 
     h, w = stackedImage.shape[:2]
@@ -250,17 +230,13 @@ def drawStatusBar(stackedImage, pdfPages, notifText, notifTimer):
     return stackedImage
 
 
-# ============================================================
-# MAIN LOOP
-# ============================================================
+# --- MAIN LOOP ---
 while True:
 
     if cv2.getWindowProperty('Result', cv2.WND_PROP_VISIBLE) < 1:
         break
 
-    # ========================================================
-    # GET FRAME
-    # ========================================================
+    # --- GET FRAME ---
     if MODE in ("webcam", "ip_cam"):
 
         success, img = cap.read()
@@ -288,9 +264,7 @@ while True:
 
     imgBlank = np.zeros((heightImg, widthImg, 3), np.uint8)
 
-    # ========================================================
-    # PREPROCESS
-    # ========================================================
+    # --- PREPROCESS ---
     imgGray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
 
     imgBlur = cv2.bilateralFilter(
@@ -326,9 +300,7 @@ while True:
         iterations=1
     )
 
-    # ========================================================
-    # CONTOURS
-    # ========================================================
+    # --- CONTOURS ---
     imgContours = img.copy()
     imgBigContour = img.copy()
 
@@ -355,14 +327,12 @@ while True:
     imgWarpGray     = imgBlank.copy()
     imgAdaptiveThre = imgBlank.copy()
 
-    # ========================================================
-    # LOGIKA PERBAIKAN WARP
-    # ========================================================
+    # --- LOGIKA PERBAIKAN WARP ---
     luas_gambar = widthImg * heightImg
     area_kontur = cv2.contourArea(biggest) if biggest.size != 0 else 0
 
-    # Syarat Warp: Kontur harus ada DAN ukurannya minimal 30% dari total gambar
-    if biggest.size != 0 and area_kontur > (luas_gambar * 0.3):
+    # Syarat Warp: Kontur harus ada DAN ukurannya minimal 10% dari total gambar
+    if biggest.size != 0 and area_kontur > (luas_gambar * 0.1):
 
         biggest = utlis.reorder(biggest)
 
@@ -455,9 +425,7 @@ while True:
             cv2.LINE_AA
         )
 
-    # ========================================================
-    # STACK DISPLAY
-    # ========================================================
+    # --- STACK DISPLAY ---
     imageArray = (
         [img, imgGray, imgThreshold, imgContours],
         [imgBigContour, imgWarpColored, imgWarpGray, imgAdaptiveThre]
@@ -486,14 +454,10 @@ while True:
 
     cv2.imshow("Result", stackedImage)
 
-    # ========================================================
-    # KEYBOARD
-    # ========================================================
+    # --- KEYBOARD ---
     key = cv2.waitKey(1) & 0xFF
 
-    # ========================================================
-    # SAVE PAGE + OCR
-    # ========================================================
+    # --- SAVE PAGE + OCR ---
     if key == ord('s'):
         
         # Validasi biggest.size dihilangkan agar mode "FULL IMAGE" tetap bisa disave
@@ -515,9 +479,7 @@ while True:
             [cv2.IMWRITE_JPEG_QUALITY, 100]
         )
 
-        # =================================================
-        # OCR
-        # =================================================
+        # --- OCR ---
         ocrText, txtPath = extractTextOCR(
             processedPage,
             pageNum
@@ -535,9 +497,7 @@ while True:
 
         print(f"[OK] Scan saved: {jpgPath}")
 
-    # ========================================================
-    # EXPORT PDF
-    # ========================================================
+    # --- EXPORT PDF ---
     elif key == ord('p'):
 
         if len(pdfPages) == 0:
@@ -563,9 +523,7 @@ while True:
 
             print(f"[OK] PDF saved: {pdfPath}")
 
-    # ========================================================
-    # CLEAR BUFFER
-    # ========================================================
+    # --- CLEAR BUFFER ---
     elif key == ord('x'):
 
         cleared = len(pdfPages)
@@ -578,9 +536,7 @@ while True:
 
         print(f"[OK] Buffer cleared")
 
-    # ========================================================
-    # QUIT
-    # ========================================================
+    # --- QUIT ---
     elif key == ord('q'):
 
         break
@@ -589,9 +545,7 @@ while True:
 
         break
 
-# ============================================================
-# CLEANUP
-# ============================================================
+# --- CLEANUP ---
 if cap is not None:
     cap.release()
 

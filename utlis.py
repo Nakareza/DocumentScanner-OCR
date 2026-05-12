@@ -2,9 +2,7 @@ import cv2
 import numpy as np
 
 
-# ═══════════════════════════════════════════════════════════════════════════════
-#  FUNGSI-FUNGSI ASLI (dipertahankan tanpa perubahan logika)
-# ═══════════════════════════════════════════════════════════════════════════════
+# ---  FUNGSI-FUNGSI ASLI (dipertahankan tanpa perubahan logika) ---
 
 def stackImages(imgArray, scale, lables=[]):
     rows = len(imgArray)
@@ -113,9 +111,7 @@ def nothing(x):
     pass
 
 
-# ═══════════════════════════════════════════════════════════════════════════════
-#  FUNGSI-FUNGSI BARU — PIPELINE PENINGKATAN KUALITAS SCAN
-# ═══════════════════════════════════════════════════════════════════════════════
+# ---  FUNGSI-FUNGSI BARU — PIPELINE PENINGKATAN KUALITAS SCAN ---
 
 def applyCLAHE(imgGray, clipLimit=3.0, tileGridSize=(8, 8)):
     """Terapkan CLAHE untuk meningkatkan kontras lokal tanpa menghilangkan detail."""
